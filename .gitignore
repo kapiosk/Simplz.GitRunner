@@ -1,0 +1,2 @@
+# Local environment — contains secrets, never commit
+.env

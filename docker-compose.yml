@@ -3,10 +3,14 @@ services:
     build: .
 #    image: youssefbrr/github-actions:latest # You can use this image or build your own
     restart: always
+    init: true
     env_file:
       - .env
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - nuget-cache:/home/docker/.nuget # persist NuGet package cache between runs
     logging:
       driver: "json-file"
       options:
@@ -18,13 +22,14 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-#    deploy:
-#      mode: replicated
-#      replicas: 2
-#      resources:
-#        limits:
-#          cpus: '0.5'
-#          memory: 512M
-#        reservations:
-#          cpus: '0.4'
-#          memory: 256M
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+volumes:
+  nuget-cache:
