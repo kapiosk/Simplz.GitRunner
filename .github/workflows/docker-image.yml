@@ -24,7 +24,8 @@ jobs:
     # touch the running container; redeploy it to pick up the new image.
     # If the runner is offline the job waits in the queue; to build on GitHub's
     # machines instead, switch back to: runs-on: ubuntu-latest
-    runs-on: [self-hosted, linux, x64]
+    # "dotnet" picks frameworkrunner: other org runners (e.g. GR1) share the other labels
+    runs-on: [self-hosted, linux, x64, dotnet]
     steps:
       - uses: actions/checkout@v7
 
