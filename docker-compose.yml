@@ -1,7 +1,7 @@
 services:
   runner:
     build: .
-#    image: youssefbrr/github-actions:latest # You can use this image or build your own
+    # To run the image published by CI instead of building here, use deploy/docker-compose.yml
     restart: always
     init: true
     env_file:
