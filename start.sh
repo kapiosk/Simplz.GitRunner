@@ -3,6 +3,10 @@ set -euo pipefail
 
 RUNNER_USER=docker
 RUNNER_DIR=/home/docker/actions-runner
+# Registration files are copied here so they survive the container being
+# recreated (new image, redeploy) when this path is a volume.
+STATE_DIR=/home/docker/runner-state
+STATE_FILES=(.runner .credentials .credentials_rsaparams)
 SOCK=/var/run/docker.sock
 GITHUB_API_URL="${GITHUB_API_URL:-https://api.github.com}"
 
@@ -11,6 +15,7 @@ GITHUB_API_URL="${GITHUB_API_URL:-https://api.github.com}"
 # runner, a bare "owner" an organization runner.
 fetch_reg_token() {
     [ -f "$RUNNER_DIR/.runner" ] && return 0
+    [ -f "$STATE_DIR/.runner" ] && [ "${EPHEMERAL:-false}" != "true" ] && return 0
     [ -n "${REG_TOKEN:-}" ] && return 0
     [ -n "${GITHUB_PAT:-}" ] || return 0
     : "${REPO:?REPO env var required}"
@@ -39,6 +44,9 @@ fetch_reg_token() {
 # than baked into the image.
 if [ "$(id -u)" = "0" ]; then
     fetch_reg_token
+
+    # A bind mount may arrive owned by root; the runner user writes to it.
+    [ -d "$STATE_DIR" ] && chown "$RUNNER_USER:$RUNNER_USER" "$STATE_DIR"
 
     if [ -S "$SOCK" ]; then
         SOCK_GID=$(stat -c '%g' "$SOCK")
@@ -69,8 +77,20 @@ NAME="${NAME:-$(hostname)}"
 
 cd "$RUNNER_DIR"
 
+# Ephemeral runners register fresh every time, so saved state would be stale.
+if [ "${EPHEMERAL:-false}" = "true" ]; then
+    rm -f "${STATE_FILES[@]/#/$STATE_DIR/}" 2>/dev/null || true
+# A recreated container starts unregistered: restore the saved registration.
+elif [ ! -f .runner ] && [ -f "$STATE_DIR/.runner" ]; then
+    for f in "${STATE_FILES[@]}"; do
+        [ -f "$STATE_DIR/$f" ] && cp -p "$STATE_DIR/$f" "$f"
+    done
+    echo "Restored saved registration from ${STATE_DIR}."
+    echo "(If this runner was deleted in GitHub, empty that volume to register again.)"
+fi
+
 # Skip re-registration if this container is already configured
-# (e.g. after `docker restart`), since REG_TOKEN is single-use and short-lived
+# (after `docker restart`, or restored above), since REG_TOKEN is single-use and short-lived
 if [ ! -f .runner ]; then
     : "${REG_TOKEN:?set GITHUB_PAT (recommended) or REG_TOKEN to register the runner}"
 
@@ -83,6 +103,17 @@ if [ ! -f .runner ]; then
     [ "${DISABLE_AUTO_UPDATE:-false}" = "true" ] && CONFIG_ARGS+=(--disableupdate)
 
     ./config.sh "${CONFIG_ARGS[@]}"
+
+    if [ "${EPHEMERAL:-false}" != "true" ]; then
+        if mountpoint -q "$STATE_DIR" && [ -w "$STATE_DIR" ]; then
+            for f in "${STATE_FILES[@]}"; do
+                [ -f "$f" ] && cp -p "$f" "$STATE_DIR/$f"
+            done
+            echo "Saved registration to ${STATE_DIR}."
+        else
+            echo "No volume at ${STATE_DIR}: registration will be lost if the container is recreated."
+        fi
+    fi
 else
     echo "Runner already configured — skipping registration."
 fi

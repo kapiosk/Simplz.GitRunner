@@ -11,6 +11,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - nuget-cache:/home/docker/.nuget # persist NuGet package cache between runs
+      - runner-state:/home/docker/runner-state # keeps the registration when the container is recreated
     logging:
       driver: "json-file"
       options:
@@ -34,3 +35,4 @@ services:
 
 volumes:
   nuget-cache:
+  runner-state:

@@ -40,8 +40,8 @@ RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
     && tar xzf runner.tar.gz && rm runner.tar.gz
 
 # Install runner dependencies and hand ownership to the docker user
-# (/home/docker/.nuget is pre-created so the named volume in compose inherits docker:docker ownership)
-RUN mkdir -p /home/docker/.nuget \
+# (.nuget and runner-state are pre-created so named volumes mounted there inherit docker:docker ownership)
+RUN mkdir -p /home/docker/.nuget /home/docker/runner-state \
     && chown -R docker:docker /home/docker \
     && /home/docker/actions-runner/bin/installdependencies.sh
 
