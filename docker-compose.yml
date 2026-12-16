@@ -17,7 +17,8 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "pgrep", "-f", "run.sh"]
+      # Runner.Listener is the process that talks to GitHub; run.sh is only its wrapper
+      test: ["CMD", "pgrep", "-f", "Runner.Listener"]
       interval: 30s
       timeout: 10s
       retries: 3
