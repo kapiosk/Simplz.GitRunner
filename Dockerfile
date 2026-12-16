@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean \
     && apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl git jq sudo gnupg \
+    ca-certificates curl git jq sudo gnupg gosu \
     build-essential libssl-dev libffi-dev \
     python3 python3-venv python3-dev python3-pip \
     openssh-client
@@ -40,8 +40,8 @@ RUN cd /home/docker && mkdir actions-runner && cd actions-runner \
     && tar xzf runner.tar.gz && rm runner.tar.gz
 
 # Install runner dependencies and hand ownership to the docker user
-# (/home/docker/.nuget is pre-created so the named volume in compose inherits docker:docker ownership)
-RUN mkdir -p /home/docker/.nuget \
+# (.nuget and runner-state are pre-created so named volumes mounted there inherit docker:docker ownership)
+RUN mkdir -p /home/docker/.nuget /home/docker/runner-state \
     && chown -R docker:docker /home/docker \
     && /home/docker/actions-runner/bin/installdependencies.sh
 
@@ -74,6 +74,10 @@ USER docker
 RUN dotnet tool install -g dotnet-coverage \
     && dotnet tool install -g dotnet-reportgenerator-globaltool \
     && dotnet tool install -g dotnet-ef
+
+# The entrypoint starts as root only to match the host's Docker socket GID,
+# then drops to the docker user with gosu before registering or running jobs.
+USER root
 
 # Define the entrypoint
 ENTRYPOINT ["/start.sh"]

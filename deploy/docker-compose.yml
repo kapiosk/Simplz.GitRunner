@@ -1,0 +1,44 @@
+# Runs the published image from GHCR — no source checkout or local build needed.
+# Copy this file to the host along with a .env (see ../.env.example), then:
+#   docker compose up -d
+# Update to the latest published image:
+#   docker compose pull && docker compose up -d
+name: gitrunner
+
+services:
+  runner:
+    image: ghcr.io/beluggaweb/simplz.gitrunner:latest
+    restart: always
+    init: true
+    env_file:
+      - .env
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - nuget-cache:/home/docker/.nuget # persist NuGet package cache between runs
+      - runner-state:/home/docker/runner-state # keeps the registration when the container is recreated
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # Runner.Listener is the process that talks to GitHub; run.sh is only its wrapper
+      test: ["CMD", "pgrep", "-f", "Runner.Listener"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+volumes:
+  nuget-cache:
+  runner-state:

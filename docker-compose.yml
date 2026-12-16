@@ -1,7 +1,7 @@
 services:
   runner:
     build: .
-#    image: youssefbrr/github-actions:latest # You can use this image or build your own
+    # To run the image published by CI instead of building here, use deploy/docker-compose.yml
     restart: always
     init: true
     env_file:
@@ -11,13 +11,15 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - nuget-cache:/home/docker/.nuget # persist NuGet package cache between runs
+      - runner-state:/home/docker/runner-state # keeps the registration when the container is recreated
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "pgrep", "-f", "run.sh"]
+      # Runner.Listener is the process that talks to GitHub; run.sh is only its wrapper
+      test: ["CMD", "pgrep", "-f", "Runner.Listener"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -33,3 +35,4 @@ services:
 
 volumes:
   nuget-cache:
+  runner-state:
