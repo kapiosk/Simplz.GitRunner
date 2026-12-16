@@ -20,8 +20,11 @@ concurrency:
 
 jobs:
   build:
-    # Built on a GitHub-hosted runner, so it doesn't depend on the runner it produces
-    runs-on: ubuntu-latest
+    # Built on our own runner (the image this repo produces). Rebuilding doesn't
+    # touch the running container; redeploy it to pick up the new image.
+    # If the runner is offline the job waits in the queue; to build on GitHub's
+    # machines instead, switch back to: runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v7
 
